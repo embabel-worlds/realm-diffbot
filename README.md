@@ -107,6 +107,13 @@ returns 113 actual Sydney companies. The plural reads as the natural translation
 Sydney" and is confidently wrong, so the DQL-authoring prompt teaches the singular for "in X" and
 the plural only for "has an office in X", with a worked example of each. Verified live 2026-08-14.
 
+**A website match carries its score, and the query says how sure it needs to be.** `HAS_DIFFBOT_ORG`
+returns Diffbot's best match for the domain whatever its confidence, with `matchScore` (0 to 1) on the record.
+`WHERE d.matchScore >= 0.7` is sent to Diffbot as its threshold, and every view here that reads the bridge
+writes it. The threshold used to be fixed in the request at 0.7, so a weaker match was absent and nothing said
+one had been found. A query that leaves the condition out gets weak matches too: another company's facts
+under your customer's name. `tests/match_score.py` checks this against a stand-in, spending no credit.
+
 **Diffbot entity ids are NOT canonical across access paths.** The same real-world company can be two
 records depending on how you reached it: an employment reference to Google carries
 `EUFq-3WlpNsq0pvfUYWXOEA`, while `enhance(url=google.com)` returns `EkUDBjismNf-8fUxNwfOCBw`. A

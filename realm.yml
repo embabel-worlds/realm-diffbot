@@ -9,7 +9,7 @@ description: |
   pointers as virtual joins, so a corporate ownership chain, a group rollup, or "companies my
   correspondents work for, and what is being said about them" is one Cypher query against a private
   anchor Diffbot cannot see.
-version: 0.1.0
+version: 0.2.0
 author: Rod Johnson
 url: https://github.com/johnsonr/realm-diffbot
 icon: icon.svg
