@@ -40,49 +40,60 @@
   operation: enhance
   keyArg: url
   echoKeyAs: matchedFor        # enhance answers with the entity, not with what we asked — stamp it
+  # threshold 0 asks for the best match whatever its score. A query says how sure it needs to be with
+  # `d.matchScore >= 0.7`, which replaces it. 0.7 used to be fixed here: a company matched at 0.6 was
+  # simply absent, and nothing said a weaker match had been found and dropped.
   args:
     type: Organization
-    threshold: 0.7
-  records: "$.data[*].entity"
+    threshold: 0
+  # `type` is which kind of entity to resolve to. A website is asked about as a company, and the people
+  # Diffbot might also match to it are another type, reached by their own producer.
+  restricts: { type: "people are another type", threshold: nothing }
+  pushdown:
+    - { property: matchScore, op: GREATER_THAN_OR_EQUAL, argPath: "threshold", clause: "{value}",
+        valuePattern: '^(0|1|0?\.\d+|1\.0+)$' }
+  # The match and its score: Diffbot answers {score, entity}, and the score is half the answer.
+  records: "$.data[*]"
   project:
-    diffbotId: id
-    name: name
-    homepageUri: homepageUri
-    summary: summary
-    nbEmployees: nbEmployees
-    nbEmployeesMin: nbEmployeesMin
-    nbEmployeesMax: nbEmployeesMax
-    revenue: revenue.value
-    revenueCurrency: revenue.currency
-    foundingDate: foundingDate.str
-    foundingDateTimestamp: foundingDate.timestamp
-    isPublic: isPublic
-    isAcquired: isAcquired
-    isDissolved: isDissolved
-    isNonProfit: isNonProfit
-    importance: importance
-    nbOrigins: nbOrigins
-    industries: industries
-    descriptors: descriptors
-    city: location.city.name
-    region: location.region.name
-    country: location.country.name
-    parentCompanyId: parentCompany.targetDiffbotId
-    parentCompanyName: parentCompany.name
-    ultimateParentId: ultimateParent.targetDiffbotId
-    ultimateParentName: ultimateParent.name
-    acquiredById: acquiredBy.targetDiffbotId
-    acquiredByName: acquiredBy.name
-    ceoId: ceo.targetDiffbotId
-    ceoName: ceo.name
-    stockSymbol: stock.symbol
-    stockExchange: stock.exchange
-    capitalization: capitalization.value
-    linkedInUri: linkedInUri
-    crunchbaseUri: crunchbaseUri
-    githubUri: githubUri
-    twitterUri: twitterUri
-    diffbotUri: diffbotUri
+    matchScore: score
+    diffbotId: entity.id
+    name: entity.name
+    homepageUri: entity.homepageUri
+    summary: entity.summary
+    nbEmployees: entity.nbEmployees
+    nbEmployeesMin: entity.nbEmployeesMin
+    nbEmployeesMax: entity.nbEmployeesMax
+    revenue: entity.revenue.value
+    revenueCurrency: entity.revenue.currency
+    foundingDate: entity.foundingDate.str
+    foundingDateTimestamp: entity.foundingDate.timestamp
+    isPublic: entity.isPublic
+    isAcquired: entity.isAcquired
+    isDissolved: entity.isDissolved
+    isNonProfit: entity.isNonProfit
+    importance: entity.importance
+    nbOrigins: entity.nbOrigins
+    industries: entity.industries
+    descriptors: entity.descriptors
+    city: entity.location.city.name
+    region: entity.location.region.name
+    country: entity.location.country.name
+    parentCompanyId: entity.parentCompany.targetDiffbotId
+    parentCompanyName: entity.parentCompany.name
+    ultimateParentId: entity.ultimateParent.targetDiffbotId
+    ultimateParentName: entity.ultimateParent.name
+    acquiredById: entity.acquiredBy.targetDiffbotId
+    acquiredByName: entity.acquiredBy.name
+    ceoId: entity.ceo.targetDiffbotId
+    ceoName: entity.ceo.name
+    stockSymbol: entity.stock.symbol
+    stockExchange: entity.stock.exchange
+    capitalization: entity.capitalization.value
+    linkedInUri: entity.linkedInUri
+    crunchbaseUri: entity.crunchbaseUri
+    githubUri: entity.githubUri
+    twitterUri: entity.twitterUri
+    diffbotUri: entity.diffbotUri
   cache:
     kind: ttl
     seconds: 2592000          # 30 days — a company's Diffbot identity is stable; its facts are not

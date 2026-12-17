@@ -280,11 +280,20 @@
     fan-out is bounded by who has actually emailed rather than by Diffbot''s index.
 
     '
-  cypher: "MATCH (me:AssistantUser)-[:EMAILED]->(p:Person)-[:WORKS_FOR]->(o:Organization)\nMATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)\n\
-    RETURN DISTINCT o.name AS organization,\n       d.nbEmployees AS headcount,\n       d.revenue AS revenue,\n\
-    \       d.industries AS industries,\n       d.country AS country,\n       d.ultimateParentName AS\
-    \ ultimateOwner,\n       d.isAcquired AS acquired,\n       d.nbOrigins AS sourceCount\nORDER BY headcount\
-    \ DESC\n"
+  cypher: |
+    MATCH (me:AssistantUser)-[:EMAILED]->(p:Person)-[:WORKS_FOR]->(o:Organization)
+    MATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)
+    // Only a company Diffbot matched to the website with confidence: a weaker match is another company's facts.
+    WHERE d.matchScore >= 0.7
+    RETURN DISTINCT o.name AS organization,
+           d.nbEmployees AS headcount,
+           d.revenue AS revenue,
+           d.industries AS industries,
+           d.country AS country,
+           d.ultimateParentName AS ultimateOwner,
+           d.isAcquired AS acquired,
+           d.nbOrigins AS sourceCount
+    ORDER BY headcount DESC
 - name: HiddenCommonOwner
   description: 'Two companies in YOUR world that quietly share an ultimate owner. The kind of thing that
     changes
@@ -294,11 +303,19 @@
     corporate registry neither company puts in its email signature.
 
     '
-  cypher: "MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(oa:Organization)\nMATCH (me)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(ob:Organization)\n\
-    WHERE oa.name < ob.name\nMATCH (oa)-[:HAS_DIFFBOT_ORG]->(da:DiffbotOrganization)-[:PARENT_COMPANY*1..3]->(top:DiffbotOrganization)\n\
-    MATCH (ob)-[:HAS_DIFFBOT_ORG]->(db:DiffbotOrganization)-[:PARENT_COMPANY*1..3]->(top)\nRETURN top.name\
-    \ AS commonOwner,\n       top.country AS ownerCountry,\n       oa.name AS companyA,\n       ob.name\
-    \ AS companyB\n"
+  cypher: |
+    MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(oa:Organization)
+    MATCH (me)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(ob:Organization)
+    WHERE oa.name < ob.name
+    MATCH (oa)-[:HAS_DIFFBOT_ORG]->(da:DiffbotOrganization)-[:PARENT_COMPANY*1..3]->(top:DiffbotOrganization)
+    // Only a company Diffbot matched to the website with confidence: a weaker match is another company's facts.
+    WHERE da.matchScore >= 0.7
+    MATCH (ob)-[:HAS_DIFFBOT_ORG]->(db:DiffbotOrganization)-[:PARENT_COMPANY*1..3]->(top)
+    WHERE db.matchScore >= 0.7
+    RETURN top.name AS commonOwner,
+           top.country AS ownerCountry,
+           oa.name AS companyA,
+           ob.name AS companyB
 - name: QuietlyAbsorbed
   description: 'Companies in your world that have been acquired or dissolved without your graph knowing.
 
@@ -308,11 +325,17 @@
     fetch also returns no rows. Read `warnings` before reporting nothing.
 
     '
-  cypher: "MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)\nMATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)\n\
-    WHERE d.isAcquired = true OR d.isDissolved = true\nOPTIONAL MATCH (d)-[:ACQUIRED_BY]->(buyer:DiffbotOrganization)\n\
-    RETURN o.name AS organization,\n       d.isAcquired AS acquired,\n       d.isDissolved AS dissolved,\n\
-    \       coalesce(buyer.name, d.acquiredByName, d.ultimateParentName) AS nowOwnedBy,\n       d.nbOrigins\
-    \ AS sourceCount\n"
+  cypher: |
+    MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)
+    MATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)
+    // Only a company Diffbot matched to the website with confidence: a weaker match is another company's facts.
+    WHERE d.matchScore >= 0.7 AND (d.isAcquired = true OR d.isDissolved = true)
+    OPTIONAL MATCH (d)-[:ACQUIRED_BY]->(buyer:DiffbotOrganization)
+    RETURN o.name AS organization,
+           d.isAcquired AS acquired,
+           d.isDissolved AS dissolved,
+           coalesce(buyer.name, d.acquiredByName, d.ultimateParentName) AS nowOwnedBy,
+           d.nbOrigins AS sourceCount
 - name: ContactCompanyNews
   description: 'Recent negative-toned coverage of companies you are in contact with. Date and sentiment
     push down
@@ -331,11 +354,20 @@
       type: float
       default: -0.3
       description: Only articles at or below this tone score.
-  cypher: "MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)\nMATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)-[:MENTIONED_IN]->(a:DiffbotArticle)\n\
-    WHERE a.dateTimestamp > datetime().epochMillis - ($sinceDays * 86400000)\n  AND a.sentiment < $maxSentiment\n\
-    RETURN o.name AS organization,\n       a.title AS headline,\n       a.siteName AS publication,\n \
-    \      a.date AS published,\n       a.sentiment AS tone,\n       a.pageUrl AS url\nORDER BY a.sentiment\
-    \ ASC\n"
+  cypher: |
+    MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)
+    MATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)-[:MENTIONED_IN]->(a:DiffbotArticle)
+    // Only a company Diffbot matched to the website with confidence: a weaker match is another company's facts.
+    WHERE d.matchScore >= 0.7
+      AND a.dateTimestamp > datetime().epochMillis - ($sinceDays * 86400000)
+      AND a.sentiment < $maxSentiment
+    RETURN o.name AS organization,
+           a.title AS headline,
+           a.siteName AS publication,
+           a.date AS published,
+           a.sentiment AS tone,
+           a.pageUrl AS url
+    ORDER BY a.sentiment ASC
 - name: ExecutiveExposure
   description: 'The people leading companies you deal with, and the press about them personally — the
     reputational
@@ -352,11 +384,21 @@
       type: float
       default: -0.2
       description: Only coverage at or below this tone.
-  cypher: "MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)\nMATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)-[:LED_BY]->(exec:DiffbotPerson)\n\
-    MATCH (exec)-[:MENTIONED_IN]->(a:DiffbotArticle)\nWHERE a.dateTimestamp > datetime().epochMillis -\
-    \ ($sinceDays * 86400000)\n  AND a.sentiment < $maxSentiment\nRETURN o.name AS organization,\n   \
-    \    exec.name AS executive,\n       a.title AS headline,\n       a.siteName AS publication,\n   \
-    \    a.sentiment AS tone,\n       a.pageUrl AS url\nORDER BY a.sentiment ASC\n"
+  cypher: |
+    MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)
+    MATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)-[:LED_BY]->(exec:DiffbotPerson)
+    // Only a company Diffbot matched to the website with confidence: a weaker match is another company's facts.
+    WHERE d.matchScore >= 0.7
+    MATCH (exec)-[:MENTIONED_IN]->(a:DiffbotArticle)
+    WHERE a.dateTimestamp > datetime().epochMillis - ($sinceDays * 86400000)
+      AND a.sentiment < $maxSentiment
+    RETURN o.name AS organization,
+           exec.name AS executive,
+           a.title AS headline,
+           a.siteName AS publication,
+           a.sentiment AS tone,
+           a.pageUrl AS url
+    ORDER BY a.sentiment ASC
 - name: HiringSignals
   description: 'What the companies in your world are advertising for. Visible intent with a lag — a posting
 
@@ -368,10 +410,19 @@
       type: int
       default: 60
       description: How far back to look.
-  cypher: "MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)\nMATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)-[:IS_HIRING_FOR]->(j:DiffbotJobPost)\n\
-    WHERE j.dateTimestamp > datetime().epochMillis - ($sinceDays * 86400000)\nRETURN o.name AS organization,\n\
-    \       j.title AS role,\n       j.skills AS skills,\n       j.city AS city,\n       j.remote AS arrangement,\n\
-    \       j.date AS posted\nORDER BY j.dateTimestamp DESC\n"
+  cypher: |
+    MATCH (me:AssistantUser)-[:EMAILED]->(:Person)-[:WORKS_FOR]->(o:Organization)
+    MATCH (o)-[:HAS_DIFFBOT_ORG]->(d:DiffbotOrganization)-[:IS_HIRING_FOR]->(j:DiffbotJobPost)
+    // Only a company Diffbot matched to the website with confidence: a weaker match is another company's facts.
+    WHERE d.matchScore >= 0.7
+      AND j.dateTimestamp > datetime().epochMillis - ($sinceDays * 86400000)
+    RETURN o.name AS organization,
+           j.title AS role,
+           j.skills AS skills,
+           j.city AS city,
+           j.remote AS arrangement,
+           j.date AS posted
+    ORDER BY j.dateTimestamp DESC
 - name: MovieSearch
   description: 'Ask Diffbot for films in plain language. Rewritten into DQL at the source; capped at 50.
 

@@ -61,6 +61,7 @@
     githubUri: "GitHub organization."
     twitterUri: "X/Twitter profile."
     diffbotUri: "Canonical https://diffbot.com/entity/<id> URI. Also the value article tags carry."
+    matchScore: { type: float, description: "Diffbot's confidence, 0 to 1, that this is the company of the website it was matched from. Only on a record reached by HAS_DIFFBOT_ORG; keep d.matchScore >= 0.7 unless a weak match is wanted, since a weak match is another company's facts. Sent to Diffbot." }
     matchedFor: "What this record was fetched for — a domain, a question, or the id of the company it was named a competitor of — echoed by the producer so the join matches what was asked rather than what came back."
 
   virtualJoins:
@@ -75,6 +76,9 @@
     # through it rolls back. Domain first because a domain identifies a company and a name does not;
     # for an organization with no domain in the graph, set Organization.diffbotId by hand and the
     # learnedHandle rule picks it up without a lookup.
+    #
+    # The edge is the BEST match whatever its score, and the record says how good it is (matchScore).
+    # A query keeps the matches it trusts: WHERE d.matchScore >= 0.7 goes to Diffbot as its threshold.
     - anchorLabel: Organization
       relationship: HAS_DIFFBOT_ORG
       keyField: domain

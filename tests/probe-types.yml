@@ -1,0 +1,12 @@
+# For tests/match_score.py only: copy into types/ of the COPY of the realm that is pointed at the stand-in.
+# A door that asks Diffbot about one website, so the check needs no Organization in the graph.
+- name: DiffbotProbeSite
+  visibility: internal
+  userAnchor: false
+  description: "A website to ask Diffbot about, for the realm's own check; one node per url, never stored."
+  properties:
+    url: { identity: true, description: "The website asked about." }
+- name: DiffbotOrganization
+  virtualJoins:
+    - { anchorLabel: DiffbotProbeSite, relationship: PROBES, keyField: url, recordKeyField: matchedFor,
+        producer: orgEnhanceByDomain, description: "The company Diffbot matches to this website, for the realm's own check." }
